@@ -128,7 +128,7 @@ CREATE TABLE `[tablesPrefix]Server` (
 -- Table structure for `Set`
 -- ----------------------------
 CREATE TABLE `[tablesPrefix]Set` (
-  `Id` int(11) NOT NULL AUTO_INCREMENT,
+  `Id` bigint NOT NULL AUTO_INCREMENT,
   `Key` varchar(100) NOT NULL,
   `Value` varchar(256) NOT NULL,
   `Score` double NOT NULL,
