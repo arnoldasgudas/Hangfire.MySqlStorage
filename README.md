@@ -138,4 +138,12 @@ ALTER TABLE `List` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_
 SET FOREIGN_KEY_CHECKS = 1;
 ```
 
+If `Set.Id` had already reached 2147483647, jobs scheduled before the migration can be missing from `Set`. They stay in the `Scheduled` state and never run. This query lists them, and you can enqueue them from the Scheduled Jobs page of the dashboard:
+
+```sql
+SELECT j.`Id`, j.`CreatedAt` FROM `Job` j
+LEFT JOIN `Set` s ON s.`Key` = 'schedule' AND s.`Value` = j.`Id`
+WHERE j.`StateName` = 'Scheduled' AND s.`Id` IS NULL;
+```
+
 

@@ -361,6 +361,24 @@ select last_insert_id() as Id";
         }
 
         [Fact, CleanDatabase]
+        public void AddToSet_AddsNewValues_AfterIdPassesIntMax()
+        {
+            UseConnection(sql =>
+            {
+                sql.Execute("insert into `Set` (`Id`, `Key`, `Value`, `Score`) values (2147483647, 'my-key', '1', 1.0)");
+
+                Commit(sql, x => x.AddToSet("my-key", "2", 2.0));
+
+                var scores = sql.Query("select `Value`, `Score` from `Set`")
+                    .ToDictionary(x => (string)x.Value, x => (double)x.Score);
+
+                Assert.Equal(2, scores.Count);
+                Assert.Equal(1.0, scores["1"]);
+                Assert.Equal(2.0, scores["2"]);
+            });
+        }
+
+        [Fact, CleanDatabase]
         public void AddToSet_StoresDistinctEmojiAsSeparateValues()
         {
             UseConnection(sql =>
