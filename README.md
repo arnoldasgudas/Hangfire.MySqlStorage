@@ -99,16 +99,10 @@ To use different settings, set the following variables in your system environmen
 dotnet test Hangfire.MySql.Tests
 ```
 
-The test project targets `netcoreapp2.0`. If you only have a newer .NET runtime installed, let it roll forward:
+The test project targets `net10.0`. If you only have a newer .NET runtime installed, let it roll forward:
 
 ```
 DOTNET_ROLL_FORWARD=Major dotnet test Hangfire.MySql.Tests
-```
-
-On Apple Silicon Macs there is no arm64 build of the .NET Core 2.0 runtime, so also pass `--arch arm64`, otherwise the test host looks for an x64 `dotnet`:
-
-```
-DOTNET_ROLL_FORWARD=Major dotnet test Hangfire.MySql.Tests --arch arm64
 ```
 
 ## Existing databases
