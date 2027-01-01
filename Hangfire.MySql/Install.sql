@@ -61,7 +61,7 @@ CREATE TABLE `[tablesPrefix]DistributedLock` (
 -- Table structure for `Hash`
 -- ----------------------------
 CREATE TABLE `[tablesPrefix]Hash` (
-  `Id` int(11) NOT NULL AUTO_INCREMENT,
+  `Id` bigint NOT NULL AUTO_INCREMENT,
   `Key` varchar(100) NOT NULL,
   `Field` varchar(40) NOT NULL,
   `Value` longtext,
@@ -75,7 +75,7 @@ CREATE TABLE `[tablesPrefix]Hash` (
 -- Table structure for `JobParameter`
 -- ----------------------------
 CREATE TABLE `[tablesPrefix]JobParameter` (
-  `Id` int(11) NOT NULL AUTO_INCREMENT,
+  `Id` bigint NOT NULL AUTO_INCREMENT,
   `JobId` int(11) NOT NULL,
   `Name` varchar(40) NOT NULL,
   `Value` longtext,

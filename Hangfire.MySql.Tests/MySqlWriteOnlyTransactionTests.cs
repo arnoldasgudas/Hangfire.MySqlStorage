@@ -685,6 +685,24 @@ select last_insert_id() as Id";
         }
 
         [Fact, CleanDatabase]
+        public void SetRangeInHash_AddsNewRows_AfterIdPassesIntMax()
+        {
+            UseConnection(sql =>
+            {
+                sql.Execute("insert into `Hash` (`Id`, `Key`, `Field`, `Value`) values (2147483647, 'hash-a', 'Cron', '0 1 * * *')");
+
+                Commit(sql, x => x.SetRangeInHash("hash-b", new Dictionary<string, string> { { "Cron", "0 2 * * *" } }));
+
+                var values = sql.Query("select `Key`, `Value` from `Hash`")
+                    .ToDictionary(x => (string)x.Key, x => (string)x.Value);
+
+                Assert.Equal(2, values.Count);
+                Assert.Equal("0 1 * * *", values["hash-a"]);
+                Assert.Equal("0 2 * * *", values["hash-b"]);
+            });
+        }
+
+        [Fact, CleanDatabase]
         public void RemoveHash_ThrowsAnException_WhenKeyIsNull()
         {
             UseConnection(sql =>

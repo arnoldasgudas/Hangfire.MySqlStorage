@@ -33,14 +33,18 @@ namespace Hangfire.MySql.Tests
             }
         }
 
-        [Fact, CleanDatabase]
-        public void Install_CreatesSetIdAsBigint()
+        [Theory, CleanDatabase]
+        [InlineData("Set")]
+        [InlineData("Hash")]
+        [InlineData("JobParameter")]
+        public void Install_CreatesIdAsBigint(string table)
         {
             using (var connection = ConnectionUtils.CreateConnection())
             {
                 var dataType = connection.Query<string>(
                     "select data_type from information_schema.columns " +
-                    "where table_schema = database() and table_name = 'Set' and column_name = 'Id'").Single();
+                    "where table_schema = database() and table_name = @table and column_name = 'Id'",
+                    new { table }).Single();
 
                 Assert.Equal("bigint", dataType);
             }
