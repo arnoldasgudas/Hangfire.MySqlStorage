@@ -361,6 +361,24 @@ select last_insert_id() as Id";
         }
 
         [Fact, CleanDatabase]
+        public void AddToSet_AddsNewValues_AfterIdPassesIntMax()
+        {
+            UseConnection(sql =>
+            {
+                sql.Execute("insert into `Set` (`Id`, `Key`, `Value`, `Score`) values (2147483647, 'my-key', '1', 1.0)");
+
+                Commit(sql, x => x.AddToSet("my-key", "2", 2.0));
+
+                var scores = sql.Query("select `Value`, `Score` from `Set`")
+                    .ToDictionary(x => (string)x.Value, x => (double)x.Score);
+
+                Assert.Equal(2, scores.Count);
+                Assert.Equal(1.0, scores["1"]);
+                Assert.Equal(2.0, scores["2"]);
+            });
+        }
+
+        [Fact, CleanDatabase]
         public void AddToSet_StoresDistinctEmojiAsSeparateValues()
         {
             UseConnection(sql =>
@@ -663,6 +681,24 @@ select last_insert_id() as Id";
 
                 Assert.Equal("Value1", result["Key1"]);
                 Assert.Equal("Value2", result["Key2"]);
+            });
+        }
+
+        [Fact, CleanDatabase]
+        public void SetRangeInHash_AddsNewRows_AfterIdPassesIntMax()
+        {
+            UseConnection(sql =>
+            {
+                sql.Execute("insert into `Hash` (`Id`, `Key`, `Field`, `Value`) values (2147483647, 'hash-a', 'Cron', '0 1 * * *')");
+
+                Commit(sql, x => x.SetRangeInHash("hash-b", new Dictionary<string, string> { { "Cron", "0 2 * * *" } }));
+
+                var values = sql.Query("select `Key`, `Value` from `Hash`")
+                    .ToDictionary(x => (string)x.Key, x => (string)x.Value);
+
+                Assert.Equal(2, values.Count);
+                Assert.Equal("0 1 * * *", values["hash-a"]);
+                Assert.Equal("0 2 * * *", values["hash-b"]);
             });
         }
 

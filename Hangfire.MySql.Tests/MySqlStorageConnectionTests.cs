@@ -417,6 +417,33 @@ select last_insert_id() as Id";
         }
 
         [Fact, CleanDatabase]
+        public void SetParameter_AddsNewRow_AfterIdPassesIntMax()
+        {
+            const string arrangeSql = @"
+insert into Job (InvocationData, Arguments, CreatedAt)
+values ('', '', UTC_TIMESTAMP());
+select last_insert_id() as Id";
+
+            UseConnections((sql, connection) =>
+            {
+                string jobA = sql.Query(arrangeSql).Single().Id.ToString();
+                string jobB = sql.Query(arrangeSql).Single().Id.ToString();
+                sql.Execute(
+                    "insert into JobParameter (Id, JobId, Name, Value) values (2147483647, @jobId, 'RetryCount', '1')",
+                    new { jobId = jobA });
+
+                connection.SetJobParameter(jobB, "RetryCount", "7");
+
+                var values = sql.Query("select JobId, Value from JobParameter where Name = 'RetryCount'")
+                    .ToDictionary(x => x.JobId.ToString(), x => (string)x.Value);
+
+                Assert.Equal(2, values.Count);
+                Assert.Equal("1", values[jobA]);
+                Assert.Equal("7", values[jobB]);
+            });
+        }
+
+        [Fact, CleanDatabase]
         public void SetParameter_CanAcceptNulls_AsValues()
         {
             const string arrangeSql = @"

@@ -115,7 +115,7 @@ DOTNET_ROLL_FORWARD=Major dotnet test Hangfire.MySql.Tests --arch arm64
 
 `PrepareSchemaIfNecessary` creates missing tables only. It does not change a database that already has the `Job` table.
 
-New installs use `utf8mb4` / `utf8mb4_unicode_520_ci` and store `Set.Score` as `double` (64-bit). MySQL `utf8` is `utf8mb3` and cannot store emoji: a strict `sql_mode` rejects the insert, while a non-strict one silently stores `?` instead (migrating cannot recover data already replaced). `utf8mb4_general_ci` stores emoji but treats every non-BMP character as equal, so `AddToSet` (`ON DUPLICATE KEY UPDATE`) overwrites values that differ only by emoji. `utf8mb4_unicode_520_ci` keeps different emoji distinct and stays case- and accent-insensitive. It does ignore some invisible characters, so values that differ only by a zero-width joiner (U+200D) or a variation selector such as U+FE0F (for example `❤` and `❤️`) compare equal, as do `ß` and `ss`. Avoid keys, set values and ids that differ only that way. MySQL `FLOAT` is 32-bit, so delayed and recurring scores lose precision. String columns are `VARCHAR` so they inherit `utf8mb4`. MySQL `NVARCHAR` is fixed to `utf8mb3`. C# already reads and writes scores as `double`.
+New installs use `utf8mb4` / `utf8mb4_unicode_520_ci` and store `Set.Score` as `double` (64-bit). MySQL `utf8` is `utf8mb3` and cannot store emoji: a strict `sql_mode` rejects the insert, while a non-strict one silently stores `?` instead (migrating cannot recover data already replaced). `utf8mb4_general_ci` stores emoji but treats every non-BMP character as equal, so `AddToSet` (`ON DUPLICATE KEY UPDATE`) overwrites values that differ only by emoji. `utf8mb4_unicode_520_ci` keeps different emoji distinct and stays case- and accent-insensitive. It does ignore some invisible characters, so values that differ only by a zero-width joiner (U+200D) or a variation selector such as U+FE0F (for example `❤` and `❤️`) compare equal, as do `ß` and `ss`. Avoid keys, set values and ids that differ only that way. MySQL `FLOAT` is 32-bit, so delayed and recurring scores lose precision. String columns are `VARCHAR` so they inherit `utf8mb4`. MySQL `NVARCHAR` is fixed to `utf8mb3`. C# already reads and writes scores as `double`. `Set.Id`, `Hash.Id` and `JobParameter.Id` are `bigint` because every `AddToSet`, `SetRangeInHash` and `SetJobParameter` call uses up an id, even when it only updates a row.
 
 Back up the database before migrating. These `ALTER TABLE` statements rebuild each table and block writes until the rebuild finishes, so run them during downtime. The statements are not transactional: if one fails (for example with `Duplicate entry` on `Set` or `Hash` when values that were distinct under `utf8_general_ci` become equal under the new collation, such as `Straße` and `Strasse`), the tables converted before it stay converted. Fix the data and run the whole block again; running it twice is safe.
 
@@ -127,15 +127,23 @@ ALTER TABLE `Job` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_c
 ALTER TABLE `Counter` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
 ALTER TABLE `AggregatedCounter` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
 ALTER TABLE `DistributedLock` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
-ALTER TABLE `Hash` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
-ALTER TABLE `JobParameter` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
+ALTER TABLE `Hash` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci, MODIFY `Id` bigint NOT NULL AUTO_INCREMENT;
+ALTER TABLE `JobParameter` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci, MODIFY `Id` bigint NOT NULL AUTO_INCREMENT;
 ALTER TABLE `JobQueue` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
 ALTER TABLE `JobState` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
 ALTER TABLE `Server` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
-ALTER TABLE `Set` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci, MODIFY `Score` double NOT NULL;
+ALTER TABLE `Set` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci, MODIFY `Id` bigint NOT NULL AUTO_INCREMENT, MODIFY `Score` double NOT NULL;
 ALTER TABLE `State` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
 ALTER TABLE `List` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
 SET FOREIGN_KEY_CHECKS = 1;
+```
+
+If `Set.Id` had already reached 2147483647, jobs scheduled before the migration can be missing from `Set`. They stay in the `Scheduled` state and never run. This query lists them, and you can enqueue them from the Scheduled Jobs page of the dashboard:
+
+```sql
+SELECT j.`Id`, j.`CreatedAt` FROM `Job` j
+LEFT JOIN `Set` s ON s.`Key` = 'schedule' AND s.`Value` = j.`Id`
+WHERE j.`StateName` = 'Scheduled' AND s.`Id` IS NULL;
 ```
 
 
