@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>netcoreapp2.0</TargetFramework>
+        <TargetFramework>net10.0</TargetFramework>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
@@ -12,8 +12,8 @@
           <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
         </PackageReference>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="15.5.0" />
-        <PackageReference Include="Dapper" Version="1.50.5" />
-        <PackageReference Include="Hangfire.Core" Version="1.6.21" />
+        <PackageReference Include="Dapper" Version="2.1.100" />
+        <PackageReference Include="Hangfire.Core" Version="1.8.25" />
     </ItemGroup>
     <ItemGroup>
         <Folder Include="Properties\" />

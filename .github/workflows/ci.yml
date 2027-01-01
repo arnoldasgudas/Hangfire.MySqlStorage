@@ -53,11 +53,8 @@ jobs:
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
-      # Hangfire.MySql.Tests targets netcoreapp2.0. The .NET 8 SDK builds it;
-      # the host needs roll-forward to execute that test assembly.
-      DOTNET_ROLL_FORWARD: Major
-      # MySqlConnector 1.0 defaults to SslMode=Preferred. MySQL 5.7's TLS
-      # handshake fails on the .NET 8 SslStream. These are local containers.
+      # MySqlConnector defaults to SslMode=Preferred. MySQL 5.7's TLS handshake
+      # fails on modern .NET. These are local containers.
       Hangfire_SqlServer_ConnectionStringTemplate: "server=127.0.0.1;port=3306;uid=root;pwd=root;database={0};Allow User Variables=True;SslMode=None"
       Hangfire_SqlServer_DatabaseName: Hangfire.MySql.Tests
 
@@ -66,7 +63,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Test
         run: dotnet test Hangfire.MySql.Tests/Hangfire.MySql.Tests.csproj --configuration Release --verbosity minimal
