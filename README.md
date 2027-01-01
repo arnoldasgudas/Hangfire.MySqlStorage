@@ -2,11 +2,11 @@
 [![NuGet version](https://badge.fury.io/nu/Hangfire.MySqlStorage.svg)](https://www.nuget.org/packages/Hangfire.MySqlStorage)
 
 > [!IMPORTANT]
-> **Maintenance status: not actively maintained**
+> **Maintenance status: maintained on a limited basis**
 >
-> This library is no longer actively developed. The latest release, [2.0.3](https://www.nuget.org/packages/Hangfire.MySqlStorage/2.0.3), is stable and is still downloaded about 1,400 times a day, but new issues and pull requests are not being reviewed right now.
+> The latest release is [2.1.0](https://www.nuget.org/packages/Hangfire.MySqlStorage/2.1.0). Issues and pull requests are reviewed as time allows, so responses may be slow.
 >
-> **If you use it:** pin to version 2.0.3 and test before upgrading Hangfire or MySQL. You're welcome to fork the project under its LGPL-3.0 licence.
+> **If you use it:** pin to a specific version and test before upgrading this package, Hangfire or MySQL. If you are upgrading from 2.0.x, see [Existing databases](#existing-databases). You're welcome to fork the project under its LGPL-3.0 licence.
 >
 > **Looking for co-maintainers.** If you rely on this package and would like to help review pull requests and publish releases, please open an issue titled "Co-maintainer" with a short note about your experience with Hangfire and MySQL.
 >
