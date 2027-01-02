@@ -73,7 +73,11 @@ namespace Hangfire.MySql
         public void Dispose()
         {
             Release();
+            ReleaseConnection();
+        }
 
+        private void ReleaseConnection()
+        {
             if (_storage != null)
             {
                 _storage.ReleaseConnection(_connection);
@@ -84,25 +88,36 @@ namespace Hangfire.MySql
         {
             Logger.TraceFormat("Acquire resource={0}, timeout={1}", _resource, _timeout);
 
-            int insertedObjectCount;
-            do
+            try
             {
-                _cancellationToken.ThrowIfCancellationRequested();
-
-                insertedObjectCount = AcquireLock(_resource, _timeout);
-
-                if (ContinueCondition(insertedObjectCount))
+                int insertedObjectCount;
+                do
                 {
-                    _cancellationToken.WaitHandle.WaitOne(DelayBetweenPasses);
                     _cancellationToken.ThrowIfCancellationRequested();
-                }
-            } while (ContinueCondition(insertedObjectCount));
 
-            if (insertedObjectCount == 0)
-            {
-                throw new MySqlDistributedLockException("cannot acquire lock");
+                    insertedObjectCount = AcquireLock(_resource, _timeout);
+
+                    if (ContinueCondition(insertedObjectCount))
+                    {
+                        _cancellationToken.WaitHandle.WaitOne(DelayBetweenPasses);
+                        _cancellationToken.ThrowIfCancellationRequested();
+                    }
+                } while (ContinueCondition(insertedObjectCount));
+
+                if (insertedObjectCount == 0)
+                {
+                    throw new MySqlDistributedLockException("cannot acquire lock");
+                }
+
+                return this;
             }
-            return this;
+            catch
+            {
+                // The caller never gets this object, so Dispose() is not called.
+                // Dispose() would also delete the row of whoever holds the lock.
+                ReleaseConnection();
+                throw;
+            }
         }
 
         private bool ContinueCondition(int insertedObjectCount)
