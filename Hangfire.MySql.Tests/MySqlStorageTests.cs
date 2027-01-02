@@ -72,6 +72,27 @@ namespace Hangfire.MySql.Tests
             Assert.NotNull(api);
         }
 
+        [Theory]
+        [InlineData("Server=db;Database=hangfire;Password=secret")]
+        [InlineData("Server=db;Database=hangfire;Password=secret; ")]
+        [InlineData("Server=db;Database=hangfire;Password=")]
+        [InlineData("Server=db;Database=hangfire;Password='a;b'")]
+        [InlineData("Host=db;Initial Catalog=hangfire;Password=secret")]
+        public void ToString_ReturnsServerAndDatabase(string connectionString)
+        {
+            var storage = new MySqlStorage(connectionString, _options);
+
+            Assert.Equal("Server: db@hangfire", storage.ToString());
+        }
+
+        [Fact]
+        public void ToString_ReturnsMessage_WhenConnectionStringIsInvalid()
+        {
+            var storage = new MySqlStorage("Server=db;Unknown Option=1", _options);
+
+            Assert.Equal("<Connection string can not be parsed>", storage.ToString());
+        }
+
         private MySqlStorage CreateStorage()
         {
             return new MySqlStorage(
