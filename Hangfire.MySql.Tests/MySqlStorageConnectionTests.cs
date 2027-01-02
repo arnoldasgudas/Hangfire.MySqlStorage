@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Transactions;
 using Dapper;
 using Hangfire.Common;
 using Hangfire.MySql.JobQueue;
@@ -84,6 +85,67 @@ namespace Hangfire.MySql.Tests
                 var @lock = connection.AcquireDistributedLock("1", TimeSpan.FromSeconds(1));
                 Assert.NotNull(@lock);
             });
+        }
+
+        [Fact, CleanDatabase(IsolationLevel.Unspecified)]
+        public void AcquireDistributedLock_ReleasesConnection_WhenLockTimesOut()
+        {
+            using (var sql = ConnectionUtils.CreateConnection())
+            {
+                sql.Execute(
+                    "insert into DistributedLock (Resource, CreatedAt) values ('held', @createdAt)",
+                    new { createdAt = DateTime.UtcNow.AddHours(1) });
+
+                using (var connection = CreateConnectionWithSinglePooledConnection(new MySqlStorageOptions()))
+                {
+                    // The second attempt gets a connection only if the first one gave it back.
+                    for (var i = 0; i < 2; i++)
+                    {
+                        Assert.Throws<MySqlDistributedLockException>(
+                            () => connection.AcquireDistributedLock("held", TimeSpan.FromMilliseconds(200)));
+                    }
+                }
+
+                Assert.Equal(1, sql.ExecuteScalar<int>("select count(*) from DistributedLock where Resource = 'held'"));
+            }
+        }
+
+        [Fact, CleanDatabase]
+        public void AcquireDistributedLock_ReleasesConnection_WhenQueryFails()
+        {
+            var options = new MySqlStorageOptions { TablesPrefix = "Missing", PrepareSchemaIfNecessary = false };
+
+            using (var connection = CreateConnectionWithSinglePooledConnection(options))
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    var exception = Assert.Throws<MySqlException>(
+                        () => connection.AcquireDistributedLock("1", TimeSpan.FromSeconds(1)));
+
+                    Assert.Equal(MySqlErrorCode.NoSuchTable, exception.ErrorCode);
+                }
+            }
+        }
+
+        [Fact, CleanDatabase]
+        public void DistributedLock_ReleasesConnection_WhenDisposeFails()
+        {
+            var options = new MySqlStorageOptions { PrepareSchemaIfNecessary = false };
+
+            using (var connection = CreateConnectionWithSinglePooledConnection(options))
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    options.TablesPrefix = string.Empty;
+                    var distributedLock = connection.AcquireDistributedLock(i.ToString(), TimeSpan.FromSeconds(1));
+
+                    // The lock row is now deleted from a table that does not exist.
+                    options.TablesPrefix = "Missing";
+                    var exception = Assert.Throws<MySqlException>(() => distributedLock.Dispose());
+
+                    Assert.Equal(MySqlErrorCode.NoSuchTable, exception.ErrorCode);
+                }
+            }
         }
 
         [Fact, CleanDatabase]
@@ -1400,6 +1462,13 @@ values (@key, @value, @expireAt, 0.0)";
                 Assert.True(TimeSpan.FromMinutes(59) < result);
                 Assert.True(result < TimeSpan.FromMinutes(61));
             });
+        }
+
+        private static MySqlStorageConnection CreateConnectionWithSinglePooledConnection(MySqlStorageOptions options)
+        {
+            var connectionString = ConnectionUtils.GetConnectionString() + ";Maximum Pool Size=1;Connection Timeout=2";
+
+            return new MySqlStorageConnection(new MySqlStorage(connectionString, options), options);
         }
 
         private void UseConnections(Action<MySqlConnection, MySqlStorageConnection> action)
