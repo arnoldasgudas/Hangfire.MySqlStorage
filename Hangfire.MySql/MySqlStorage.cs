@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Linq;
-using System.Text;
 using System.Transactions;
 using Hangfire.Annotations;
 using Hangfire.Logging;
@@ -99,36 +97,15 @@ namespace Hangfire.MySql
 
             try
             {
-                var parts = _connectionString.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
-                    .Select(x => x.Split(new[] { '=' }, StringSplitOptions.RemoveEmptyEntries))
-                    .Select(x => new { Key = x[0].Trim(), Value = x[1].Trim() })
-                    .ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
+                var connectionString = new MySqlConnectionStringBuilder(_connectionString);
 
-                var builder = new StringBuilder();
+                var name = string.IsNullOrEmpty(connectionString.Server)
+                    ? connectionString.Database
+                    : connectionString.Server + "@" + connectionString.Database;
 
-                foreach (var alias in new[] { "Data Source", "Server", "Address", "Addr", "Network Address" })
-                {
-                    if (parts.ContainsKey(alias))
-                    {
-                        builder.Append(parts[alias]);
-                        break;
-                    }
-                }
-
-                if (builder.Length != 0) builder.Append("@");
-
-                foreach (var alias in new[] { "Database", "Initial Catalog" })
-                {
-                    if (parts.ContainsKey(alias))
-                    {
-                        builder.Append(parts[alias]);
-                        break;
-                    }
-                }
-
-                return builder.Length != 0
-                    ? String.Format("Server: {0}", builder)
-                    : canNotParseMessage;
+                return string.IsNullOrEmpty(name)
+                    ? canNotParseMessage
+                    : String.Format("Server: {0}", name);
             }
             catch (Exception ex)
             {
