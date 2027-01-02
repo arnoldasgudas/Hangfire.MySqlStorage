@@ -72,8 +72,14 @@ namespace Hangfire.MySql
 
         public void Dispose()
         {
-            Release();
-            ReleaseConnection();
+            try
+            {
+                Release();
+            }
+            finally
+            {
+                ReleaseConnection();
+            }
         }
 
         private void ReleaseConnection()

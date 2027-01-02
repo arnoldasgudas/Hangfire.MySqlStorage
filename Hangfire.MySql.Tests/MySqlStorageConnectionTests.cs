@@ -128,6 +128,27 @@ namespace Hangfire.MySql.Tests
         }
 
         [Fact, CleanDatabase]
+        public void DistributedLock_ReleasesConnection_WhenDisposeFails()
+        {
+            var options = new MySqlStorageOptions { PrepareSchemaIfNecessary = false };
+
+            using (var connection = CreateConnectionWithSinglePooledConnection(options))
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    options.TablesPrefix = string.Empty;
+                    var distributedLock = connection.AcquireDistributedLock(i.ToString(), TimeSpan.FromSeconds(1));
+
+                    // The lock row is now deleted from a table that does not exist.
+                    options.TablesPrefix = "Missing";
+                    var exception = Assert.Throws<MySqlException>(() => distributedLock.Dispose());
+
+                    Assert.Equal(MySqlErrorCode.NoSuchTable, exception.ErrorCode);
+                }
+            }
+        }
+
+        [Fact, CleanDatabase]
         public void CreateExpiredJob_ThrowsAnException_WhenJobIsNull()
         {
             UseConnection(connection =>
